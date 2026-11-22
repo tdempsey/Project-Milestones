@@ -320,6 +320,6 @@ skipped, never overwritten, including local edits. Identical IDs within a file\
 are eligible only once. Failures are reported per row; retries skip successes.\
 The same Asana ID is skipped even when selecting another Project. Filename\
 conflicts are reported rather than overwriting any note. No vault notes or\
-settings change while choosing a file or reviewing tasks.
+settings change while choosing a file or reviewing tasks.  
 
 Task fields follow [Asana's task reference](https://developers.asana.com/reference/tasks).
