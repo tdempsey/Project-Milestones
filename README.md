@@ -13,7 +13,7 @@ A dashboard for your vault that tracks **projects**, **milestones**, and **GP
 
 ## Installation and platform compatibility
 
-The plugin is packaged for **Obsidian**, not as a standalone application. The current manifest (version 1.7.0) sets `isDesktopOnly: false`, allowing Obsidian to load it on desktop and mobile. That declaration is **not a guarantee that every feature has been tested on every device**.
+The plugin is packaged for **Obsidian**, not as a standalone application. The current manifest (version 1.7.1) sets `isDesktopOnly: false`, allowing Obsidian to load it on desktop and mobile. That declaration is **not a guarantee that every feature has been tested on every device**.
 
 | Platform | Installation route | Notes |
 | --- | --- | --- |
