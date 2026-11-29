@@ -1,13 +1,13 @@
-name: Publish corrected 1.7.1
+name: Publish 1.7.3
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/publish-1.7.1.yml']
+    paths: ['.github/workflows/publish-1.7.3.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: publish-1.7.1
+  group: publish-1.7.3
   cancel-in-progress: false
 jobs:
   build:
@@ -25,12 +25,12 @@ jobs:
       - run: npm run verify
       - name: Verify version and package
         run: |
-          node -e 'for(const p of ["./manifest.json","./package.json","./package-lock.json","./dist/project-milestone-gpt-tracker/manifest.json"]) if(require(p).version!=="1.7.1") throw Error(p)'
+          node -e 'for(const p of ["./manifest.json","./package.json","./package-lock.json","./dist/project-milestone-gpt-tracker/manifest.json"]) if(require(p).version!=="1.7.3") throw Error(p)'
           cd dist
           zip -r project-milestone-gpt-tracker.zip project-milestone-gpt-tracker
       - uses: actions/upload-artifact@v4
         with:
-          name: plugin-1.7.1
+          name: plugin-1.7.3
           path: dist/
           if-no-files-found: error
   publish:
@@ -41,26 +41,27 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: plugin-1.7.1
+          name: plugin-1.7.3
           path: dist
-      - name: Correct tag and publish verified assets
+      - name: Publish verified assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo="$GITHUB_REPOSITORY"
-          tag=1.7.1
-          old=$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')
-          if [ "$old" != "$GITHUB_SHA" ]; then
-            test "$old" = b77015b4ddab40c34814c36f98af8c96e69da5e0
-            gh api --method PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true
+          tag=1.7.3
+          if release_sha=$(gh api "repos/$repo/commits/$tag" --jq '.sha' 2>/dev/null); then
+            if [ "$release_sha" != "$GITHUB_SHA" ]; then
+              echo "Tag $tag points to $release_sha, not this build commit $GITHUB_SHA" >&2
+              exit 1
+            fi
           fi
           assets=(dist/project-milestone-gpt-tracker/main.js dist/project-milestone-gpt-tracker/manifest.json dist/project-milestone-gpt-tracker/styles.css dist/project-milestone-gpt-tracker.zip)
           if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
             gh release upload "$tag" "${assets[@]}" --clobber --repo "$repo"
             gh release edit "$tag" --draft=false --prerelease=false --latest --repo "$repo"
           else
-            gh release create "$tag" "${assets[@]}" --verify-tag --title "$tag" --notes "Corrected version metadata and verified reproducible plugin build." --latest --repo "$repo"
+            gh release create "$tag" "${assets[@]}" --title "$tag" --notes "Verified reproducible plugin build." --latest --target "$GITHUB_SHA" --repo "$repo"
           fi
           mkdir downloaded
           gh release download "$tag" --repo "$repo" --dir downloaded --pattern '*'
