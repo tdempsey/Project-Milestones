@@ -1,0 +1,67 @@
+name: Publish corrected 1.7.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-1.7.1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-1.7.1
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'tdempsey/Project-Milestones' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run verify
+      - name: Verify version and package
+        run: |
+          node -e 'for(const p of ["./manifest.json","./package.json","./package-lock.json","./dist/project-milestone-gpt-tracker/manifest.json"]) if(require(p).version!=="1.7.1") throw Error(p)'
+          cd dist
+          zip -r project-milestone-gpt-tracker.zip project-milestone-gpt-tracker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-1.7.1
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-1.7.1
+          path: dist
+      - name: Correct tag and publish verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          tag=1.7.1
+          old=$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')
+          if [ "$old" != "$GITHUB_SHA" ]; then
+            test "$old" = b77015b4ddab40c34814c36f98af8c96e69da5e0
+            gh api --method PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true
+          fi
+          assets=(dist/project-milestone-gpt-tracker/main.js dist/project-milestone-gpt-tracker/manifest.json dist/project-milestone-gpt-tracker/styles.css dist/project-milestone-gpt-tracker.zip)
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber --repo "$repo"
+            gh release edit "$tag" --draft=false --prerelease=false --latest --repo "$repo"
+          else
+            gh release create "$tag" "${assets[@]}" --verify-tag --title "$tag" --notes "Corrected version metadata and verified reproducible plugin build." --latest --repo "$repo"
+          fi
+          mkdir downloaded
+          gh release download "$tag" --repo "$repo" --dir downloaded --pattern '*'
+          for file in "${assets[@]}"; do cmp "$file" "downloaded/$(basename "$file")"; done
