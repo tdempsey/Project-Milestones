@@ -1,6 +1,6 @@
 {
   "name": "project-milestone-gpt-tracker",
-  "version": "1.7.1",
+  "version": "1.7.3",
   "private": true,
   "description": "Reconstructed development source for the existing Obsidian plugin",
   "engines": {
