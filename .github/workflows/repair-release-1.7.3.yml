@@ -1,0 +1,62 @@
+name: Repair release 1.7.3 provenance
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/repair-release-1.7.3.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: repair-release-1.7.3
+  cancel-in-progress: false
+jobs:
+  attest:
+    if: github.repository == 'tdempsey/Project-Milestones' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run verify
+      - name: Check release source and published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node -e 'if(require("./manifest.json").version!=="1.7.3")throw Error("Version mismatch")'
+          gh release download 1.7.3 --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/published" --pattern main.js --pattern manifest.json --pattern styles.css
+          for file in main.js manifest.json styles.css; do
+            cmp "dist/project-milestone-gpt-tracker/$file" "$RUNNER_TEMP/published/$file"
+          done
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: |
+            dist/project-milestone-gpt-tracker/main.js
+            dist/project-milestone-gpt-tracker/manifest.json
+            dist/project-milestone-gpt-tracker/styles.css
+          push-to-registry: false
+          create-storage-record: false
+  cleanup:
+    needs: attest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Remove unsupported ZIP only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view 1.7.3 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq project-milestone-gpt-tracker.zip; then
+            gh release delete-asset 1.7.3 project-milestone-gpt-tracker.zip --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release view 1.7.3 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
